@@ -8,7 +8,7 @@ import { getActiveStoreMode, getRunningTimeSlot } from '../../store/getters';
 import { Context } from '../../store';
 import { TimeSlot } from '../../types';
 import { Dispatch } from '../../store/types';
-import localisation from '../../localisation';
+import getLocalisation from '../../localisation';
 import { Mode } from '../../modes';
 import TimerLinear from '../TimerLinear';
 
@@ -40,6 +40,7 @@ const Timer: FunctionalComponent = () => {
   const { store, dispatch } = useContext(Context);
   const activeTimeSlot: TimeSlot | undefined = getRunningTimeSlot(store);
   const activeMode: Mode = getActiveStoreMode(store);
+  const t = getLocalisation();
 
   useEffect(() => tickTimer(activeTimeSlot, dispatch), [activeTimeSlot]);
 
@@ -54,10 +55,10 @@ const Timer: FunctionalComponent = () => {
       {store.resetDialogVisible && (
         <Dialog
           cancel={{
-            title: localisation.cancel,
+            title: t.cancel,
           }}
           confirm={{
-            title: localisation.ok,
+            title: t.ok,
             onClick: () => dispatch({
               type: 'RESET',
               payload: null,
@@ -69,7 +70,7 @@ const Timer: FunctionalComponent = () => {
           })}
         >
           <p>
-            {localisation.resetConfirm}
+            {t.resetConfirm}
           </p>
         </Dialog>
       )}

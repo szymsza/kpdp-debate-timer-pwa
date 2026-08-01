@@ -1,9 +1,18 @@
 import { StoreAction, StoreContent } from './types';
-import { Screen, screens, TimeSlot } from '../types';
-import initialStore from './initialStore';
+import {
+  Screen, screens, TimeSlot, TimeSlotConfig,
+} from '../types';
+import { createInitialStore } from './initialStore';
 import { activateThemeColour } from '../themes';
 import { setActiveOption } from '../localStorage';
 import { getLinearTimeSlots } from '../components/ModeLinear/getters';
+import { getActiveStoreFormat, getActiveStoreLanguage } from './getters';
+import { Format } from '../formats';
+import { Language } from '../languages';
+import {
+  getFormatConfigs, buildThemeOptions, buildModeOptions, buildFormatOptions, buildLanguageOptions,
+} from '../config';
+import getLocalisation from '../localisation';
 
 const setScreen = (
   store: StoreContent,
@@ -51,6 +60,52 @@ const setMode = (store: StoreContent, value: string): StoreContent => {
   };
 };
 
+const setFormat = (store: StoreContent, value: string): StoreContent => {
+  setActiveOption('format', value);
+  const fresh = createInitialStore(value as Format, getActiveStoreLanguage(store));
+  return {
+    ...store,
+    formats: store.formats.map((item) => ({
+      ...item,
+      active: item.value === value,
+    })),
+    speakers: fresh.speakers,
+    prepTimes: fresh.prepTimes,
+    linearActiveSlotIndex: fresh.linearActiveSlotIndex,
+    pendingFormat: null,
+  };
+};
+
+const setPendingFormat = (store: StoreContent, value: string | null): StoreContent => ({
+  ...store,
+  pendingFormat: value,
+});
+
+const relabelSlots = <T extends TimeSlot>(current: T[], fresh: TimeSlotConfig[]): T[] => (
+  current.map((slot) => {
+    const match = fresh.find((f) => f.id === slot.id)!;
+    return { ...slot, label: match.label, labelSuffix: match.labelSuffix };
+  })
+);
+
+const setLanguage = (store: StoreContent, value: string): StoreContent => {
+  setActiveOption('language', value);
+  const language = value as Language;
+  const t = getLocalisation(language);
+  const format = getActiveStoreFormat(store);
+  const { speakers, prepTimes } = getFormatConfigs(language)[format];
+
+  return {
+    ...store,
+    languages: buildLanguageOptions(value),
+    themes: buildThemeOptions(t, store.themes.find((i) => i.active)!.value),
+    modes: buildModeOptions(t, store.modes.find((i) => i.active)!.value),
+    formats: buildFormatOptions(t, store.formats.find((i) => i.active)!.value),
+    speakers: store.speakers.map((party, i) => relabelSlots(party, speakers[i])),
+    prepTimes: relabelSlots(store.prepTimes, prepTimes),
+  };
+};
+
 const toggleActiveTimeSlot = (
   slot: TimeSlot,
   active: boolean = slot.selected && slot.paused,
@@ -68,7 +123,7 @@ const incrementLinearActiveSlotIndex = (store: StoreContent): StoreContent => {
   const currentSlot: TimeSlot | null = linearSlots[store.linearActiveSlotIndex];
   const nextSlot: TimeSlot | null = linearSlots[store.linearActiveSlotIndex + 1] ?? null;
 
-  const slotShouldBeActive = (slot: TimeSlot) => nextSlot && slot.label === nextSlot.label;
+  const slotShouldBeActive = (slot: TimeSlot) => nextSlot && slot.id === nextSlot.id;
 
   return {
     ...store,
@@ -89,7 +144,7 @@ const decrementLinearActiveSlotIndex = (store: StoreContent): StoreContent => {
   const linearSlots: TimeSlot[] = getLinearTimeSlots(store);
   const prevSlot: TimeSlot = linearSlots[prevIndex];
 
-  const slotShouldBeActive = (slot: TimeSlot) => slot.label === prevSlot.label;
+  const slotShouldBeActive = (slot: TimeSlot) => slot.id === prevSlot.id;
 
   return {
     ...store,
@@ -103,22 +158,22 @@ const decrementLinearActiveSlotIndex = (store: StoreContent): StoreContent => {
   };
 };
 
-const setSelectedSpeaker = (store: StoreContent, label: string): StoreContent => ({
+const setSelectedSpeaker = (store: StoreContent, id: string): StoreContent => ({
   ...store,
   speakers: store.speakers.map((party) => party.map(
     (item) => ({
       ...item,
-      selected: item.label === label,
+      selected: item.id === id,
     }),
   )),
 });
 
-const toggleActivePrepTime = (store: StoreContent, label: string): StoreContent => ({
+const toggleActivePrepTime = (store: StoreContent, id: string): StoreContent => ({
   ...store,
   prepTimes: store.prepTimes.map(
     (time) => toggleActiveTimeSlot(
       time,
-      time.label === label && (!time.selected || time.paused),
+      time.id === id && (!time.selected || time.paused),
       true,
     ),
   ),
@@ -129,7 +184,7 @@ const getNewTimestartedDate = (
 ) => (time.timeStartedDate ? time.timeStartedDate + 1000 : Date.now());
 
 const tickItem = (item: TimeSlot, activeSlot: TimeSlot): TimeSlot => {
-  const isActive = activeSlot.label === item.label;
+  const isActive = activeSlot.id === item.id;
   return {
     ...item,
     elapsed: isActive ? item.elapsed + 1 : item.elapsed,
@@ -142,11 +197,21 @@ const timeslotTick = (store: StoreContent, slot: TimeSlot): StoreContent => ({
   speakers: store.speakers.map((party) => party.map((item) => tickItem(item, slot))),
 });
 
-const reset = (store: StoreContent): StoreContent => ({
+const reset = (store: StoreContent): StoreContent => {
+  const fresh = createInitialStore(getActiveStoreFormat(store), getActiveStoreLanguage(store));
+  return {
+    ...store,
+    speakers: fresh.speakers,
+    prepTimes: fresh.prepTimes,
+    linearActiveSlotIndex: fresh.linearActiveSlotIndex,
+  };
+};
+
+const resetPrepTime = (store: StoreContent, id: string): StoreContent => ({
   ...store,
-  speakers: initialStore.speakers,
-  prepTimes: initialStore.prepTimes,
-  linearActiveSlotIndex: initialStore.linearActiveSlotIndex,
+  prepTimes: store.prepTimes.map((slot) => (
+    slot.id === id ? { ...slot, elapsed: 0, timeStartedDate: null } : slot
+  )),
 });
 
 const toggleResetDialog = (store: StoreContent, visible: boolean): StoreContent => ({
@@ -181,6 +246,12 @@ const reducer = (store: StoreContent, action: StoreAction): StoreContent => {
       return setTheme(store, action.payload);
     case 'SET_MODE':
       return setMode(store, action.payload);
+    case 'SET_FORMAT':
+      return setFormat(store, action.payload);
+    case 'SET_PENDING_FORMAT':
+      return setPendingFormat(store, action.payload);
+    case 'SET_LANGUAGE':
+      return setLanguage(store, action.payload);
     case 'INCREMENT_LINEAR_ACTIVE_SLOT_INDEX':
       return incrementLinearActiveSlotIndex(store);
     case 'DECREMENT_LINEAR_ACTIVE_SLOT_INDEX':
@@ -193,6 +264,8 @@ const reducer = (store: StoreContent, action: StoreAction): StoreContent => {
       return timeslotTick(store, action.payload);
     case 'RESET':
       return reset(store);
+    case 'RESET_PREP_TIME':
+      return resetPrepTime(store, action.payload);
     case 'TOGGLE_RESET_DIALOG':
       return toggleResetDialog(store, action.payload);
     case 'TOGGLE_PAUSED_TIMER':

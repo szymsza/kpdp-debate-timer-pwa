@@ -1,6 +1,6 @@
 import { FunctionalComponent, h } from 'preact';
 import { useState } from 'preact/hooks';
-import localisation from '../../localisation';
+import getLocalisation from '../../localisation';
 import Dialog from '../Dialog';
 import SafariOpenMenu from '../Icons/SafariOpenMenu';
 import SafariAddToHomescreen from '../Icons/SafariAddToHomescreen';
@@ -36,10 +36,12 @@ const PWAPromptIOS: FunctionalComponent = () => {
     return null;
   }
 
+  const t = getLocalisation();
+
   return (
     <Dialog
       cancel={{
-        title: localisation.close,
+        title: t.close,
       }}
       setVisible={() => {
         setPromptVisible(false);
@@ -48,21 +50,21 @@ const PWAPromptIOS: FunctionalComponent = () => {
         }
       }}
     >
-      <h3>{localisation.pwaPromptIOSTitle}</h3>
+      <h3>{t.pwaPromptIOSTitle}</h3>
       <p className="pwa-prompt__paragraph">
-        {localisation.pwaPromptIOSParagraph}
+        {t.pwaPromptIOSParagraph}
       </p>
       <ol className="pwa-prompt__list">
         <li className="pwa-prompt__list-item">
-          {localisation.pwaPromptIOSOpenMenu}
+          {t.pwaPromptIOSOpenMenu}
           <span className="pwa-prompt__icon"><SafariOpenMenu /></span>
         </li>
         <li className="pwa-prompt__list-item">
-          {localisation.pwaPromptIOSAddToHomescreen}
+          {t.pwaPromptIOSAddToHomescreen}
           <span className="pwa-prompt__icon"><SafariAddToHomescreen /></span>
         </li>
         <li className="pwa-prompt__list-item">
-          {localisation.pwaPromptIOSDone}
+          {t.pwaPromptIOSDone}
         </li>
       </ol>
     </Dialog>

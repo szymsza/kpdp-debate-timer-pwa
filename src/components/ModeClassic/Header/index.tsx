@@ -5,7 +5,7 @@ import { Context } from '../../../store';
 import Button from '../../Button';
 import Time from '../../Time';
 import { getSelectedPrepTime, getSelectedSpeaker } from '../../../store/getters';
-import localisation from '../../../localisation';
+import getLocalisation from '../../../localisation';
 
 const togglePausedTimer = (dispatch: Dispatch) => {
   dispatch({
@@ -18,6 +18,7 @@ const Header: FunctionalComponent = () => {
   const { store, dispatch } = useContext(Context);
   const activeSpeaker = getSelectedSpeaker(store);
   const activePrepTime = getSelectedPrepTime(store);
+  const t = getLocalisation();
 
   return (
     <header className="header">
@@ -28,7 +29,7 @@ const Header: FunctionalComponent = () => {
       />
       <div className="header__button-wrapper">
         <Button
-          title={activeSpeaker?.paused ? localisation.start : localisation.pause}
+          title={activeSpeaker?.paused ? t.start : t.pause}
           className="header__button"
           active={!activeSpeaker?.paused}
           disabled={!!activePrepTime}

@@ -1,10 +1,22 @@
 import { StoreContent } from './types';
 import { TimeSlot } from '../types';
 import { Mode } from '../modes';
+import { Format } from '../formats';
+import { Language } from '../languages';
 
 // Get active mode from store
 export const getActiveStoreMode = (store: StoreContent): Mode => <Mode>(
   store.modes.find((item) => item.active)!.value
+);
+
+// Get active format from store
+export const getActiveStoreFormat = (store: StoreContent): Format => <Format>(
+  store.formats.find((item) => item.active)!.value
+);
+
+// Get active language from store
+export const getActiveStoreLanguage = (store: StoreContent): Language => <Language>(
+  store.languages.find((item) => item.active)!.value
 );
 
 // Filter selected time slots
@@ -43,4 +55,10 @@ export const getRunningTimeSlot = (
 
 export const timerOrPrepTimeRunning = (store: StoreContent): boolean => (
   !!getRunningPrepTime(store) || !!getRunningSpeaker(store)
+);
+
+// Whether any slot (speaker or prep time) has accumulated elapsed time
+export const hasElapsedTime = (store: StoreContent): boolean => (
+  store.speakers.flat().some((slot) => slot.elapsed > 0)
+  || store.prepTimes.some((slot) => slot.elapsed > 0)
 );
